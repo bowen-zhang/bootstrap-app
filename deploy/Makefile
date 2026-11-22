@@ -4,10 +4,11 @@ SETTINGS_FILE := $(RUNTIME_DIR)/config/settings.prod.yaml
 ADMIN_EMAIL := $(shell yq '.admin_email' $(SETTINGS_FILE))
 DOMAIN := $(shell yq '.domain' $(SETTINGS_FILE))
 
-REPOS := web-bootstrap web api-service storage-service
+AWS_REGION := $(shell yq '.aws_settings.region' $(SETTINGS_FILE))
+S3_BUCKET := $(shell yq '.aws_settings.s3_bucket' $(SETTINGS_FILE))
 
 AWS_ACCOUNT_ID := $(shell aws sts get-caller-identity --query Account --output text)
-AWS_REGION := $(shell aws configure get region)
+AWS_DEFAULT_REGION := $(AWS_REGION)
 AWS_ECR_URI := $(AWS_ACCOUNT_ID).dkr.ecr.$(AWS_REGION).amazonaws.com
 IMAGE_REGISTRY := $(AWS_ECR_URI)/$(APP_NAME)/
 
@@ -24,21 +25,43 @@ endif
 
 all: build
 
-docker-login-aws:
-	aws ecr get-login-password --region $(AWS_REGION) | docker login --username AWS --password-stdin $(AWS_ECR_URI)
+setup-localstack:
+	AWS_ACCESS_KEY_ID=test \
+	AWS_SECRET_ACCESS_KEY=test \
+	aws --endpoint-url=http://localhost:4566 s3 mb s3://$(S3_BUCKET)
+
+aws-login:
+	aws login
 
 create-aws-repos:
-	for repo in $(REPOS); do \
+	@for repo in $$(VERSION= docker compose --profile bootstrap --profile prod config --images | cut -d':' -f1); do \
 		aws ecr create-repository \
 			--repository-name $(APP_NAME)/$$repo \
 			--image-scanning-configuration scanOnPush=true \
-			--image-tag-mutability IMMUTABLE \
+			--image-tag-mutability MUTABLE \
 			--region $(AWS_REGION) \
 			--no-cli-pager ; \
 		aws ecr put-lifecycle-policy \
 			--repository-name $(APP_NAME)/$$repo \
 			--lifecycle-policy-text "file://$(abspath ecr_lifecycle_policy.json)" ; \
 	done
+
+setup-aws-logging:
+	aws logs create-log-group --log-group-name "$(APP_NAME)"
+	aws logs create-log-stream \
+    	--log-group-name "$(APP_NAME)" \
+    	--log-stream-name "api-service"
+
+setup-aws-s3:
+	aws s3 mb s3://$(S3_BUCKET)
+	aws s3api put-bucket-lifecycle-configuration \
+		--bucket $(S3_BUCKET) \
+		--lifecycle-configuration file://s3_lifecycle_policy.json
+
+setup-aws: create-aws-repos setup-aws-logging setup-aws-s3
+
+docker-login-aws:
+	aws ecr get-login-password --region $(AWS_REGION) | docker login --username AWS --password-stdin $(AWS_ECR_URI)
 
 build:
 	IMAGE_REGISTRY=$(IMAGE_REGISTRY) VERSION=$(VERSION) docker compose \
@@ -64,9 +87,7 @@ run-atc-container:
 # Prod deployment
 
 upload: build docker-login-aws
-	for repo in $(REPOS); do \
-		IMAGE_REGISTRY=$(IMAGE_REGISTRY) docker push $(IMAGE_REGISTRY)$$repo:$(VERSION) ; \
-	done
+	IMAGE_REGISTRY=$(IMAGE_REGISTRY) VERSION=$(VERSION) docker compose --profile bootstrap --profile prod push
 
 deploy:
 	@if [ -z "$(AWS_HOST)" ]; then \

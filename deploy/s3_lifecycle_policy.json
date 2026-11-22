@@ -1,0 +1,14 @@
+{
+  "Rules": [
+    {
+      "ID": "data-retention-policy",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "data/"
+      },
+      "Expiration": {
+        "Days": 90
+      }
+    }
+  ]
+}

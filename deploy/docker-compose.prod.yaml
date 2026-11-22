@@ -1,6 +1,6 @@
 x-logging-options: &default-options
-  awslogs-region: "us-west-2"
-  awslogs-group: "bootstrap-app"
+  awslogs-region: "${AWS_REGION}"
+  awslogs-group: "$(APP_NAME)"
   awslogs-create-group: "true"
 
 services:
