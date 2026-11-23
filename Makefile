@@ -11,11 +11,10 @@ all: build
 #   - Install Homebrew: /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 #   - Install Docker Desktop: https://www.docker.com/products/docker-desktop/
 #
-
 setup-submodules:
 	git submodule update --init --recursive
 
-setup-mac:
+prep-mac:
 	brew install awscli -y
 	brew install protobuf -y
 	brew install python@3.14 -y
@@ -23,14 +22,15 @@ setup-mac:
 	brew install nginx -y
 	brew install yq -y
 	brew install mkcert nss -y
+	brew install python-tk@3.14 -y
+	brew install localstack/tap/lstk -y
 
-setup-common:
+setup-python:
 	rm -rf .venv
 	python3.14 -m venv .venv
-	source .venv/bin/activate && \
-		pip install --upgrade pip && \
-		pip install -r requirements-dev.txt && \
-		pip install -r requirements.txt
+	$(ACTIVATE_VENV) && \
+		python3 -m pip install --upgrade pip && \
+		pip install -r requirements.txt -r requirements-dev.txt
 
 setup-settings:
 	mkdir -p runtime/config
@@ -47,7 +47,7 @@ setup-settings:
 		yq -i ".env=\"ENVIRONMENT_PROD\" | .api_service_settings.jwt_settings.secret=\"$$(openssl rand -hex 32)\"" runtime/config/settings.prod.yaml; \
 	fi
 
-setup: setup-submodules setup-mac setup-common setup-settings
+setup-mac: prep-mac setup-submodules setup-python setup-settings
 	make -C protos setup
 	make -C nginx setup-dev
 	make -C web setup
@@ -83,14 +83,9 @@ run-api:
 run-storage:
 	SETTINGS_FILE=settings.dev.yaml make -C services/storage run
 
-
-# Staging Test
-
-run-web-docker:
-	cd deploy && IMAGE_REGISTRY=$(IMAGE_REGISTRY) VERSION=$(VERSION) docker-compose up web
-
-run-api-docker:
-	cd deploy && IMAGE_REGISTRY=$(IMAGE_REGISTRY) VERSION=$(VERSION) docker-compose up api
-
-run-storage-docker:
-	cd deploy && IMAGE_REGISTRY=$(IMAGE_REGISTRY) VERSION=$(VERSION) docker-compose up storage
+run-localstack:
+	docker run -d --name localstack \
+		-p 4566:4566 \
+		-p 4510-4559:4510-4559 \
+		-e LOCALSTACK_AUTH_TOKEN=$$(yq '.test_settings.localstack_auth_token' runtime/config/settings.dev.yaml) \
+		localstack/localstack

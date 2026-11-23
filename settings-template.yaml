@@ -3,6 +3,9 @@ env: "ENVIRONMENT_DEV"
 domain: "localhost"
 admin_email: ""
 observability: "OBSERVABILITY_LOCAL"
+aws_settings:
+  aws_region: "us-east-2"
+  s3_bucket: "bootstrap-app"
 api_service_settings:
   hostname: "localhost"
   port: 50001
@@ -11,6 +14,9 @@ api_service_settings:
     algorithm: "HS256"
     access_token_expiration_seconds: 900        # 15 min
     refresh_token_expiration_seconds: 604800    # 7 days
+    guest_account_expiration_seconds: 604800    # 7 days
 storage_service_settings:
   hostname: "localhost"
   port: 50002
+test_settings:
+  localstack_auth_token: "[PLACEHOLDER]"

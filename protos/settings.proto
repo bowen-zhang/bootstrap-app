@@ -20,10 +20,24 @@ message Settings {
     string domain = 3;
     string admin_email = 4;
     Observability observability = 5;
-    reserved 6 to 19;
+    reserved 6 to 20;
+
+    AwsSettings aws_settings = 21;
+    reserved 22 to 30;
     
-    ApiServiceSettings api_service_settings = 20;
-    StorageServiceSettings storage_service_settings = 21;
+    ApiServiceSettings api_service_settings = 31;
+    StorageServiceSettings storage_service_settings = 32;
+    reserved 33 to 40;
+    
+    TestSettings test_settings = 41;
+}
+
+message AwsSettings {
+    string endpoint_url = 1;
+    string region = 2;
+    string access_key_id = 3;
+    string secret_access_key = 4;
+    string s3_bucket = 5;
 }
 
 message ApiServiceSettings {
@@ -37,9 +51,14 @@ message JwtSettings {
     string algorithm = 2;
     int32 access_token_expiration_seconds = 3;
     int32 refresh_token_expiration_seconds = 4;
+    int32 guest_account_expiration_seconds = 5;
 }
 
 message StorageServiceSettings {
     string hostname = 1;
     int32 port = 2;
+}
+
+message TestSettings {
+    string localstack_auth_token = 1;
 }

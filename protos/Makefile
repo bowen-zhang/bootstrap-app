@@ -5,12 +5,7 @@ PROTO_FILES := $(PROTO_DIR)/*.proto
 
 PY_OUT := .
 JS_OUT := ../web/src/libs
-
-ifeq ($(IS_DEV),true)
-	PYI_OUT := --pyi_out=$(PY_OUT)
-else
-	PYI_OUT :=
-endif
+PYI_OUT := --pyi_out=$(PY_OUT)
 
 .PHONY: build python connect-js clean
 
@@ -20,15 +15,16 @@ setup:
 	npm install
 
 python:
-	source ../.venv/bin/activate && protoc \
+	$(ACTIVATE_VENV) && protoc \
 		-I $(PROTO_DIR) \
 		--py_out=$(PY_OUT) \
 		$(PYI_OUT) \
 		--connectrpc_out=$(PY_OUT) \
 		$(PROTO_FILES)
 
+connect-js: export NODE_OPTIONS="--no-warnings"
 connect-js:
-	NODE_OPTIONS="--no-warnings" npx protoc \
+	$(NATIVE_SHELL) npx protoc \
 		-I $(PROTO_DIR) \
 		--es_out=$(JS_OUT) \
 		--es_opt=target=ts \
