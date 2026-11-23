@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import json
+import logging
 import uuid
+
 from pathlib import Path
 from protobuf import Oneof
 from typing import Any
@@ -14,13 +17,16 @@ from protos import account_pb, storage_connect, storage_pb, user_data_pb
 
 _NON_USER_DATA_CLASSES = [account_pb.Account]
 
+_logger = logging.getLogger(__name__)
+
 
 class ProtoSqliteTable:
-    def __init__(self, connection: Connection, table_name: str, subject_type: int, subject_class: type):
+    def __init__(self, connection: Connection, table_name: str, subject_type: int, subject_class: type, auto_id: bool = True):
         self._connection = connection
         self._table_name = table_name
         self._subject_type = subject_type
         self._subject_class = subject_class
+        self._auto_id = auto_id
 
     @property
     def table_name(self) -> str:
@@ -33,6 +39,10 @@ class ProtoSqliteTable:
     @property
     def subject_class(self) -> type:
         return self._subject_class
+
+    @property
+    def auto_id(self) -> bool:
+        return self._auto_id
 
     def execute(self, query: str, params: dict[str, Any] | None = None):
         return self._connection.execute(text(query), params or {})
@@ -142,6 +152,7 @@ class ProtoSqliteDatabase:
 
 class ProtoSqliteManager:
     def __init__(self, database_path: Path):
+        _logger.info(f"Opening database at {database_path}...")
         database_path.parent.mkdir(parents=True, exist_ok=True)
 
         self._engine = create_engine(
@@ -174,14 +185,17 @@ class SQLiteStorageService(storage_connect.StorageService):
     async def insert(self, request: storage_pb.InsertRequest, ctx: Any) -> storage_pb.InsertResponse:
         with self._db_manager.get_database() as db:
             subject = self._get_subject(request)
-            if subject.id:
+            table = db.get_table_by_subject(subject)
+
+            if table.auto_id and subject.id:
                 raise ValueError('Unable to insert data with pre-existing id.')
+            if not table.auto_id and not subject.id:
+                raise ValueError('Unable to insert data without id.')
             if self._is_user_data(subject) and not subject.user_id:
                 raise ValueError('Unable to insert user data without user_id.')
 
-            subject.id = str(uuid.uuid4())
-
-            table = db.get_table_by_subject(subject)
+            if table.auto_id:
+                subject.id = str(uuid.uuid4())
             table.save(subject)
             return storage_pb.InsertResponse(id=subject.id)
 
@@ -189,14 +203,20 @@ class SQLiteStorageService(storage_connect.StorageService):
         if not request.subject_type:
             raise ValueError('Unable to get data. Subject type is missing.')
         if not request.id:
-            raise ValueError('Unable to get data. Subject id is missing.')
+            raise ValueError(f'Unable to get {request.subject_type}. Subject id is missing.')
 
         with self._db_manager.get_database() as db:
             table = db.get_table_by_subject_type(request.subject_type)
+
+            has_permission_filter = False
             filter_clauses = ["id = :subject_id"]
             filter_params={"subject_id": request.id}
 
-            if self._is_user_data_type(table.subject_class):
+            match request.filter:
+                case Oneof(field="account_filter", value=account_filter):
+                    self._apply_account_filter(filter_clauses, filter_params, account_filter)
+
+            if self._is_user_data_type(table.subject_class) and not has_permission_filter:
                 if not request.user_id:
                     raise ValueError('Unable to get data. User id is missing.')
                 filter_clauses.append("data->>'$.userId' = :user_id")
@@ -206,8 +226,11 @@ class SQLiteStorageService(storage_connect.StorageService):
 
             response = storage_pb.GetResponse()
             if subject:
-                if request.subject_type == storage_pb.SubjectType.ACCOUNT:
-                    response.subject = Oneof(field="account", value=subject)
+                match request.subject_type:
+                    case storage_pb.SubjectType.ACCOUNT:
+                        response.subject = Oneof(field="account", value=subject)
+                    case storage_pb.SubjectType.USER_DATA:
+                        response.subject = Oneof(field="user_data", value=subject)
 
             return response
 
@@ -218,23 +241,19 @@ class SQLiteStorageService(storage_connect.StorageService):
         with self._db_manager.get_database() as db:
             table = db.get_table_by_subject_type(request.subject_type)
 
+            has_permission_filter = False
             filter_clauses = []
             filter_params = {}
 
-            if self._is_user_data_type(table.subject_class):
+            match request.filter:
+                case Oneof(field="account_filter", value=account_filter):
+                    self._apply_account_filter(filter_clauses, filter_params, account_filter)
+
+            if self._is_user_data_type(table.subject_class) and not has_permission_filter:
                 if not request.user_id:
                     raise ValueError('Unable to list data. User id is missing.')
                 filter_clauses.append("data->>'$.userId' = :user_id")
                 filter_params["user_id"] = request.user_id
-
-            match request.filter:
-                case Oneof(field="account_filter", value=account_filter):
-                    if account_filter.email:
-                        filter_clauses.append("data->>'$.email' = :email")
-                        filter_params["email"] = account_filter.email
-                    if account_filter.api_key:
-                        filter_clauses.append("data->>'$.apiKey' = :api_key")
-                        filter_params["api_key"] = account_filter.api_key
 
             data = list(table.find_all(filter_clause=" AND ".join(filter_clauses), filter_params=filter_params))
 
@@ -338,3 +357,11 @@ class SQLiteStorageService(storage_connect.StorageService):
     @staticmethod
     def _is_user_data_type(subject_class: type) -> bool:
         return subject_class not in _NON_USER_DATA_CLASSES
+
+    def _apply_account_filter(self, filter_clauses: list[str], filter_params: dict[str, Any], account_filter: storage_pb.AccountFilter) -> None:
+        if account_filter.email:
+            filter_clauses.append("data->>'$.email' = :email")
+            filter_params["email"] = account_filter.email
+        if account_filter.api_key:
+            filter_clauses.append("data->>'$.apiKey' = :api_key")
+            filter_params["api_key"] = account_filter.api_key

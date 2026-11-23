@@ -36,6 +36,12 @@ message GetRequest {
   SubjectType subject_type = 1;
   string id = 2;
   string user_id = 3;
+
+  reserved 4 to 99;
+
+  oneof filter {
+    AccountFilter account_filter = 100;
+  }
 }
 
 message GetResponse {
