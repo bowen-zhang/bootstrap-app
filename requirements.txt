@@ -10,6 +10,10 @@ fastapi
 pyjwt
 uvicorn
 
+# For telemetry
+ua-parser
+user-agents
+
 # to run grpc-based services
 connectrpc-grpcreflect
 hypercorn
@@ -20,3 +24,4 @@ sqlalchemy
 
 # Observability
 boto3
+botocore[crt]

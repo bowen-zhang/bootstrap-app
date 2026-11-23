@@ -2,12 +2,14 @@ syntax = "proto3";
 
 package app.v1;
 
+import "account.proto";
 import "user_data.proto";
 
 // Account Service
 
 service AccountService {
-  rpc Create(CreateAccountRequest) returns (CreateAccountResponse) {};
+  rpc LoginAsGuest(LoginAsGuestRequest) returns (LoginAsGuestResponse) {};
+  rpc Signup(SignupRequest) returns (SignupResponse) {};
   rpc Update(UpdateAccountRequest) returns (UpdateAccountResponse) {};
   rpc Login(LoginRequest) returns (LoginResponse) {};
   rpc GetCurrentUser(GetCurrentUserRequest) returns (GetCurrentUserResponse) {};
@@ -16,25 +18,26 @@ service AccountService {
   rpc Logout(LogoutRequest) returns (LogoutResponse) {};
 }
 
-message CreateAccountRequest {
+message LoginAsGuestRequest {
+}
+
+message LoginAsGuestResponse {
+  app.v1.Account account = 1;
+}
+
+message SignupRequest {
   string email = 1;
   string password = 2;
   string first_name = 3;
   string last_name = 4;
 }
 
-message CreateAccountResponse {
+message SignupResponse {
   string account_id = 1;
-  string email = 2;
-  string first_name = 3;
-  string last_name = 4;
 }
 
 message UpdateAccountRequest {
-  string email = 1;
-  string password = 2;
-  string first_name = 3;
-  string last_name = 4;
+  app.v1.Account account = 1;
 }
 
 message UpdateAccountResponse {
@@ -46,20 +49,15 @@ message LoginRequest {
 }
 
 message LoginResponse {
-  string account_id = 1;
-  string email = 2;
-  string first_name = 3;
-  string last_name = 4;
+  app.v1.Account account = 1;
 }
 
 message GetCurrentUserRequest {
+  bool complete = 1;
 }
 
 message GetCurrentUserResponse {
-  string account_id = 1;
-  string email = 2;
-  string first_name = 3;
-  string last_name = 4;
+  app.v1.Account account = 1;
 }
 
 message RefreshTokenRequest {

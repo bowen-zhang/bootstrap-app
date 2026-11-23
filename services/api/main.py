@@ -7,10 +7,14 @@ from services.api.greeting_service import GreetingService
 from shared.common import settings, is_dev
 from third_party.bootstrap_utils import app_utils, auth_utils
 
+
 _logger = logging.getLogger(__name__)
 
 
 def create_app() -> app_utils.ServerApp:
+    assert(settings.api_service_settings)
+    assert(settings.storage_service_settings)
+
     storage_service_client = storage_connect.StorageServiceClient(
         f"http://{settings.storage_service_settings.hostname}:{settings.storage_service_settings.port}"
     )
@@ -19,7 +23,8 @@ def create_app() -> app_utils.ServerApp:
     token_refresh_method = f"{account_service_fullname}/RefreshToken"
     api_key_methods = []
     whitelist_methods = [
-        f"{account_service_fullname}/Create",
+        f"{account_service_fullname}/LoginAsGuest",
+        f"{account_service_fullname}/Signup",
         f"{account_service_fullname}/Login",
         f"{account_service_fullname}/RefreshToken",
         f"{account_service_fullname}/Logout",

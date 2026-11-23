@@ -2,6 +2,7 @@ import dataclasses
 import datetime
 import protobuf
 import secrets
+import user_agents
 
 from connectrpc.code import Code
 from connectrpc.errors import ConnectError
@@ -12,21 +13,37 @@ from third_party.bootstrap_utils import auth_utils
 
 async def get_account(storage_service_client: storage_connect.StorageServiceClient, ctx: RequestContext) -> account_pb.Account:
     account_id = auth_utils.get_account_id(ctx)
+    account = await get_account_by_id(storage_service_client, account_id)
+
+    if account.status != account_pb.AccountStatus.ACTIVE:
+        raise ConnectError(code=Code.PERMISSION_DENIED, message="Account is not active")
+
+    return account
+
+
+async def get_account_by_id(storage_service_client: storage_connect.StorageServiceClient, id: str) -> account_pb.Account:
     response = await storage_service_client.get(storage_pb.GetRequest(
-        id=account_id,
-        subject_type=storage_pb.SubjectType.ACCOUNT
+        subject_type=storage_pb.SubjectType.ACCOUNT,
+        id=id
     ))
     match response.subject:
         case protobuf.Oneof(field="account", value=val):
-            account = val
+            return val
         case _:
             raise ConnectError(code=Code.UNAUTHENTICATED, message="Account not found")
 
-    if account is None:
-        raise ConnectError(code=Code.UNAUTHENTICATED, message="Account not found")
-    if account.status != account_pb.AccountStatus.ACTIVE:
-        raise ConnectError(code=Code.PERMISSION_DENIED, message="Account is not active")
-    return account
+
+def get_user_access_record(ctx: RequestContext) -> account_pb.UserAccessRecord:
+    record = account_pb.UserAccessRecord(
+        ip_address=ctx.request_headers.get("x-real-ip", "")
+    )
+
+    user_agent = user_agents.parse(ctx.request_headers.get("user-agent", ""))
+    if user_agent:
+        record.device = user_agent.device.family if user_agent.device else ""
+        record.browser = user_agent.browser.family if user_agent.browser else ""
+
+    return record
 
 
 class ApiKeyManager:

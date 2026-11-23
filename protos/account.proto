@@ -5,6 +5,13 @@ package app.v1;
 import "google/protobuf/timestamp.proto";
 
 
+enum AccountType {
+    ACCOUNT_TYPE_UNSPECIFIED = 0;
+    ACCOUNT_TYPE_USER = 1;
+    ACCOUNT_TYPE_GUEST = 2;
+    ACCOUNT_TYPE_ADMIN = 3;
+}
+
 enum AccountStatus {
     ACCOUNT_STATUS_UNSPECIFIED = 0;
     ACCOUNT_STATUS_ACTIVE = 1;
@@ -14,16 +21,27 @@ enum AccountStatus {
 
 message Account {
     string id = 1;
-    AccountStatus status = 2;
-    string email = 3;
-    string password = 4;
-    string api_key = 5;
-    reserved 6 to 9;
+    AccountType type = 2;
+    AccountStatus status = 3;
+    string email = 4;
+    string password = 5;
+    string api_key = 6;
+    reserved 7 to 9;
 
     string first_name = 10;
     string last_name = 11;
+    reserved 12 to 49;
 
-    google.protobuf.Timestamp created_at = 20;
-    google.protobuf.Timestamp last_accessed_at = 21;
-    google.protobuf.Timestamp deleted_at = 22;
+    google.protobuf.Timestamp created_at = 50;
+    UserAccessRecord created_from = 51;
+    google.protobuf.Timestamp last_accessed_at = 52;
+    UserAccessRecord last_accessed_from = 53;
+    google.protobuf.Timestamp expire_by = 54;
+    google.protobuf.Timestamp deleted_at = 55;
+}
+
+message UserAccessRecord {
+    string ip_address = 1;
+    string device = 2;
+    string browser = 3;
 }
