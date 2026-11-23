@@ -47,7 +47,6 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { login } from '@/libs/user'
 
-const router = useRouter()
 const email = ref('')
 const password = ref('')
 const errorMessage = ref('')
@@ -70,7 +69,8 @@ async function handleLogin() {
     await login(trimmedEmail, trimmedPassword);
   } catch (error) {
     successMessage.value = ''
-    errorMessage.value = error instanceof Error ? error.message : 'Unable to login.'
+    errorMessage.value = `Unable to login: ${error instanceof Error ? error.message : 'unknown error.'}`
+    console.error(errorMessage.value, error)
   } finally {
     isSubmitting.value = false
   }

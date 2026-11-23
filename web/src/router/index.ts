@@ -11,6 +11,7 @@ const router = createRouter({
       path: '/',
       name: 'home',
       component: HelloWorld,
+      meta: { requiresAuth: true }
     },
     {
       path: '/signup',
@@ -26,6 +27,7 @@ const router = createRouter({
       path: '/settings',
       name: 'settings',
       component: Settings,
+      meta: { requiresAuth: true }
     },
   ],
 })

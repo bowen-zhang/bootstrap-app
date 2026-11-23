@@ -1,17 +1,23 @@
 import { getAccountService } from '@/libs/api'
 import router from '@/router'
 import { ref } from 'vue'
+import { AccountSchema } from '@/libs/account_pb'
+import type { Account } from '@/libs/account_pb'
+import { toJson, fromJson } from "@bufbuild/protobuf";
 
-type CurrentUser = {
-  id: string
-  email: string
-  firstName: string
-  lastName: string
+export const currentUser = ref<Account | null>(null);
+
+await refreshCurrentUser();
+
+export async function loginAsGuest() {
+    const response = await getAccountService().loginAsGuest({});
+    if (!response.account) {
+        throw new Error('Login as guest failed: no account returned');
+    }
+
+    setCurrentUser(response.account);
+    await router.push({ name: 'home' });
 }
-
-export const currentUser = ref<CurrentUser | null>(null);
-
-await initializeCurrentUser();
 
 export async function login(email: string, password: string) {
     const response = await getAccountService().login({
@@ -19,13 +25,12 @@ export async function login(email: string, password: string) {
       password,
     });
 
-    setCurrentUser({
-      id: response.accountId,
-      email: response.email,
-      firstName: response.firstName,
-      lastName: response.lastName,
-    });
-    await router.push('/');
+    if (!response.account) {
+      throw new Error('Login failed: no account returned');
+    }
+
+    setCurrentUser(response.account);
+    await router.push('/home');
 }
 
 export async function logout() {
@@ -39,16 +44,18 @@ export async function logout() {
   }
 }
 
+export async function getCurrentUser(complete: boolean = false): Promise<Account> {
+  const response = await getAccountService().getCurrentUser({ complete });
+  if (!response.account) {
+    throw new Error('Failed to refresh current user: no account returned');
+  }
+  return response.account;
+}
 
 export async function refreshCurrentUser() {
   try {
-    const response = await getAccountService().getCurrentUser({});
-    setCurrentUser({
-      id: response.accountId,
-      email: response.email,
-      firstName: response.firstName,
-      lastName: response.lastName,
-    });
+    const user = await getCurrentUser();
+    setCurrentUser(user);
   } catch (error) {
     clearCurrentUser();
   }
@@ -56,22 +63,24 @@ export async function refreshCurrentUser() {
 
 // Internal functions
 
-function loadCurrentUser(): CurrentUser | null {
+function loadCurrentUser(): Account | null {
   const raw = localStorage.getItem('currentUser');
   if (!raw)
     return null;
 
   try {
-    return JSON.parse(raw) as CurrentUser;
+    const user = fromJson(AccountSchema, raw) as Account;
+    return user;
   } catch (error) {
     console.error('Failed to parse current user from localStorage', error);
     return null;
   }
 }
 
-function setCurrentUser(user: CurrentUser ): CurrentUser {
+function setCurrentUser(user: Account): Account {
   currentUser.value = user;
-  localStorage.setItem('currentUser', JSON.stringify(user));
+  const json = toJson(AccountSchema, user);
+  localStorage.setItem('currentUser', JSON.stringify(json));
   return user;
 }
 
@@ -80,12 +89,3 @@ function clearCurrentUser() {
   localStorage.removeItem('currentUser');
 }
 
-async function initializeCurrentUser() {
-  const user = loadCurrentUser();
-  if (user) {
-    setCurrentUser(user);
-    return;
-  } else {
-    await refreshCurrentUser();
-  }
-}

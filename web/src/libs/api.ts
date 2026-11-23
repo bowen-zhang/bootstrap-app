@@ -11,6 +11,7 @@ async function refreshAccessToken() {
     return;
   }
 
+  console.log("Refreshing access token...");
   refreshPromise = getAccountService()
     .refreshToken({})
     .then(() => {
@@ -18,7 +19,6 @@ async function refreshAccessToken() {
     })
     .catch(async (error) => {
       console.log("Failed to refresh access token");
-      logout();
       throw error;
     })
     .finally(() => {
@@ -28,25 +28,35 @@ async function refreshAccessToken() {
   await refreshPromise;
 }
 
-const whitelist = new Set([
-  `${AccountService.typeName}/Create`,
-  `${AccountService.typeName}/Login`,
-  `${AccountService.typeName}/RefreshToken`,
-  `${AccountService.typeName}/Logout`,
+const refreshTokenMethod = `${AccountService.typeName}/RefreshToken`;
+const grayList = new Set([
+  `${AccountService.typeName}/GetCurrentUser`,
 ]);
 
 const authInterceptor: Interceptor = (next) => async (req) => {
   const requestPath = `${req.service.typeName}/${req.method.name}`;
-  if (whitelist.has(requestPath)) {
-    return await next(req);
-  }
+  console.log(`Request path: ${requestPath}`);
 
   try {
     return await next(req);
   } catch (error) {
     const connectErr = ConnectError.from(error);
     if (connectErr.code === Code.Unauthenticated) {
-      await refreshAccessToken();
+      if (requestPath === refreshTokenMethod) {
+        console.log("Refresh token failed, logging out...");
+        logout();
+        throw error;
+      }
+      
+      try {
+        await refreshAccessToken();
+      } catch (error) {
+        console.log("Failed to refresh access token");
+        if (!grayList.has(requestPath)) {
+          logout();
+        }
+        throw error;
+      }
       return await next(req);
     }
 
