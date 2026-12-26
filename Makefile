@@ -28,6 +28,8 @@ prep-mac:
 prep-linux:
 	sudo apt install -y python3.14-venv
 	sudo apt install -y mkcert
+	sudo apt install -y protobuf-compiler
+	sudo apt install -y nginx
 	sudo snap install yq 					# mikefarah/yq instead of python yq
 
 setup-python:

@@ -4,7 +4,7 @@ domain: "localhost"
 admin_email: ""
 observability: "OBSERVABILITY_LOCAL"
 aws_settings:
-  aws_region: "us-east-2"
+  region: "us-east-2"
   s3_bucket: "bootstrap-app"
 api_service_settings:
   hostname: "localhost"
