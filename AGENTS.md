@@ -21,10 +21,9 @@ Nginx is used to expose port 80, manage SSL cert, and redirect traffic to web ap
 All interfaces between services and apps, and global data structures shall be defined
 under protos/ as a protobuf file.
 
-## Testing
+### Testing
 
-To build protobuf, run `make build-protos` from root directory, or `make` from protos/ directory. It will generate files for python (under protos/) and typescript
-(under web/src/libs).
+To build protobuf, run `make build-protos` from root directory, or `make` from protos/ directory. It will generate files for python (under protos/) and typescript (under web/src/libs).
 
 ## Web App
 
@@ -47,7 +46,7 @@ To call API service, use libs/api.ts to get service RPC client, and refer to pro
 
 ### Testing
 
-- switch to web/ directory, run "make run-web" to run it on localhost:3000.
+- `make run-web` from root directory to run it on localhost:3000.
 
 ## Nginx
 
@@ -87,9 +86,9 @@ There are 3 types of APIs:
   - user API: each request shall have access token in cookie.
   - user API with API key: each request shall have API key in header.
 
-To run the service:
-  1. `source .venv/bin/activate`
-  2. `make run-api` from root directory
+### Testing
+
+  `make run-api` from root directory.
 
 ## Storage Service
 
@@ -118,9 +117,7 @@ To add a new subject:
 
 ### Testing
 
-To run the service:
-  1. `source .venv/bin/activate`
-  2. `make run-storage` from root directory
+`make run-storage` from root directory.
 
 ## Settings
 
@@ -165,6 +162,14 @@ To install new python packages:
 
 # MISC
 
-To install new homebrew packages:
-1. Use `brew install`
-2. Update setup-mac rule in Makefile to include the install command
+## Install New Python Package
+
+- Install in virtual environment
+- Add new package to requirements.txt if the package is needed for running the project in production.
+- Add new package to requirements-dev.txt if the package is needed for building the project on dev machine only.
+
+## Install New Systsme Package
+
+- Install the package using `brew install` on Mac, or `apt install` on Linux.
+- Update setup-mac and setup-linux rules in Makefile.
+

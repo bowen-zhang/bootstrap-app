@@ -25,6 +25,11 @@ prep-mac:
 	brew install python-tk@3.14 -y
 	brew install localstack/tap/lstk -y
 
+prep-linux:
+	sudo apt install -y python3.14-venv
+	sudo apt install -y mkcert
+	sudo snap install yq 					# mikefarah/yq instead of python yq
+
 setup-python:
 	rm -rf .venv
 	python3.14 -m venv .venv
@@ -47,10 +52,14 @@ setup-settings:
 		yq -i ".env=\"ENVIRONMENT_PROD\" | .api_service_settings.jwt_settings.secret=\"$$(openssl rand -hex 32)\"" runtime/config/settings.prod.yaml; \
 	fi
 
-setup-mac: prep-mac setup-submodules setup-python setup-settings
+setup-components:
 	make -C protos setup
 	make -C nginx setup-dev
 	make -C web setup
+
+setup-mac: prep-mac setup-submodules setup-python setup-settings setup-components
+
+setup-linux: prep-linux setup-submodules setup-python setup-settings setup-components
 
 sync:
 	git pull

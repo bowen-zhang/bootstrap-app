@@ -26,7 +26,7 @@ else ifeq ($(DETECTED_OS), MacOS)
     SED_FLAGS="-i.bak"
 	PATH_SEPARATOR := :
 else ifeq ($(DETECTED_OS), Linux)
-	ACTIVATE_VENV := source $(PROJECT_DIR)/.venv/bin/activate
+	ACTIVATE_VENV := . $(PROJECT_DIR)/.venv/bin/activate
     SED_FLAGS="-i"
 	PATH_SEPARATOR := :
 endif
