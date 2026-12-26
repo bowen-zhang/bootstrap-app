@@ -14,7 +14,7 @@ from shared.common import metric_builder, settings
 from third_party.bootstrap_utils import auth_utils as auth_utils
 
 
-_ACCOUNT_SERVICE_FULLNAME = api_connect.AccountServiceASGIApplication.path.fget(None).lstrip("/")
+_ACCOUNT_SERVICE_FULLNAME = "app.v1.AccountService"
 _REFRESH_TOKEN_PATH = f"/api/{_ACCOUNT_SERVICE_FULLNAME}/RefreshToken"
 
 _logger = logging.getLogger(__name__)
@@ -62,8 +62,6 @@ class AccountService(api_connect.AccountService):
             api_key=await self._api_key_manager.generate(),
             first_name="Guest",
             last_name="User",
-            zipcode="98004",
-            roles=[account_pb.Role.STUDENT],
             created_at = wkt.Timestamp().now(),
             created_from = account_utils.get_user_access_record(ctx),
             expire_by = wkt.Timestamp.from_datetime(datetime.datetime.now(tz=datetime.timezone.utc) + self._guest_expiration)
@@ -95,8 +93,11 @@ class AccountService(api_connect.AccountService):
         if not password:
             raise Exception("Password cannot be empty")
 
-        current_account = await account_utils.get_account(self._storage, ctx)
-        if current_account.type != account_pb.AccountType.GUEST:
+        try:
+            current_account = await account_utils.get_account(self._storage, ctx)
+            if current_account.type != account_pb.AccountType.GUEST:
+                current_account = None
+        except:
             current_account = None
         existing_account = await self._find_by_email(email)
 
@@ -154,7 +155,7 @@ class AccountService(api_connect.AccountService):
             ))
             account.id = result.id
 
-        logdata = { 'id': account.id, 'email': account.email, 'zipcode': account.zipcode }
+        logdata = { 'id': account.id, 'email': account.email }
         if existing_account:
             _logger.warning("REACTIVATE-ACCOUNT", extra=logdata)
         elif current_account:

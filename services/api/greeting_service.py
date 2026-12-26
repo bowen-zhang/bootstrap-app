@@ -20,9 +20,9 @@ class GreetingService(api_connect.GreetingService):
         self, request: api_pb.GreetRequest, ctx: RequestContext
     ) -> api_pb.GreetResponse:
         try:
-            account = account_utils.get_account(self._storage, ctx)
+            account = await account_utils.get_account(self._storage, ctx)
 
-            self._storage.insert(storage_pb.InsertRequest(
+            await self._storage.insert(storage_pb.InsertRequest(
                 subject=protobuf.Oneof(
                     field="user_data", 
                     value=user_data_pb.UserData(
@@ -34,10 +34,11 @@ class GreetingService(api_connect.GreetingService):
                 )
             ))
 
-            all_user_data = self._storage.list(storage_pb.ListRequest(
+            response = await self._storage.list(storage_pb.ListRequest(
                 subject_type=storage_pb.SubjectType.USER_DATA,
                 user_id=account.id,
-            )).user_data
+            ))
+            all_user_data = response.user_data
             print(all_user_data)
 
             return api_pb.GreetResponse(

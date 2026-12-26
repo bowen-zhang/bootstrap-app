@@ -30,7 +30,7 @@ export async function login(email: string, password: string) {
     }
 
     setCurrentUser(response.account);
-    await router.push('/home');
+    await router.push({ name: 'home' });
 }
 
 export async function logout() {
