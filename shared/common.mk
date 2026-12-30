@@ -32,7 +32,10 @@ else ifeq ($(DETECTED_OS), MacOS)
         printf "\033]0;$(1)\007"
     endef
 else ifeq ($(DETECTED_OS), Linux)
-	ACTIVATE_VENV := source $(PROJECT_DIR)/.venv/bin/activate
+	ACTIVATE_VENV := . $(PROJECT_DIR)/.venv/bin/activate
     SED_FLAGS="-i"
 	PATH_SEPARATOR := :
+    define SetTitle
+        printf "\033]0;$(1)\007"
+    endef
 endif
