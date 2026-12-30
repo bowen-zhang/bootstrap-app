@@ -21,12 +21,18 @@ ifeq ($(DETECTED_OS), Windows)
 	ACTIVATE_VENV := $(PROJECT_DIR)/.venv/Scripts/activate.bat
 	PATH_SEPARATOR := \;
 	NATIVE_SHELL := cmd.exe //c
+    define SetTitle
+        title "$(1)"
+    endef
 else ifeq ($(DETECTED_OS), MacOS)
 	ACTIVATE_VENV := source $(PROJECT_DIR)/.venv/bin/activate
     SED_FLAGS="-i.bak"
 	PATH_SEPARATOR := :
+    define SetTitle
+        printf "\033]0;$(1)\007"
+    endef
 else ifeq ($(DETECTED_OS), Linux)
-	ACTIVATE_VENV := . $(PROJECT_DIR)/.venv/bin/activate
+	ACTIVATE_VENV := source $(PROJECT_DIR)/.venv/bin/activate
     SED_FLAGS="-i"
 	PATH_SEPARATOR := :
 endif
